@@ -55,8 +55,8 @@ export default function GuidesModal({ onClose }: GuidesModalProps) {
                   <h3 className="font-semibold text-foreground mb-1">How It Works</h3>
                   <p className="text-sm text-muted-foreground">
                     Select your section (A-G) and unique roll number (01-80) to download your assigned assignment file.
-                    Each section and roll number is mapped to one fixed set out of 11 sets. Both selections lock after
-                    your download so everyone gets the correct file.
+                    Each section and roll number is mapped to one fixed set out of 11 sets. Please make sure you only
+                    download and print your own assigned file.
                   </p>
                 </div>
               </div>

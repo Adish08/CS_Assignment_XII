@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
-import { AlertCircle, CheckCircle2, Code2, Download, Lock } from "lucide-react"
+import { AlertCircle, AlertTriangle, CheckCircle2, Code2, Download } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -57,8 +57,9 @@ export default function HomeContent() {
 
   const [selectedSection, setSelectedSection] = useState<string>("")
   const [selectedRoll, setSelectedRoll] = useState<string>("")
-  const [lockedSection, setLockedSection] = useState<Section | null>(null)
-  const [lockedRoll, setLockedRoll] = useState<string | null>(null)
+  const [downloadedFor, setDownloadedFor] = useState<{ section: Section; roll: string } | null>(null)
+  const [pendingChange, setPendingChange] = useState<{ field: "section" | "roll"; value: string } | null>(null)
+  const [switchConfirmed, setSwitchConfirmed] = useState(false)
   const [downloadMessage, setDownloadMessage] = useState<{
     type: "success"
     text: string
@@ -72,8 +73,9 @@ export default function HomeContent() {
     if (isReset) {
       clearCookie("lockedSection")
       clearCookie("lockedRoll")
-      setLockedSection(null)
-      setLockedRoll(null)
+      setDownloadedFor(null)
+      setPendingChange(null)
+      setSwitchConfirmed(false)
       setSelectedSection("")
       setSelectedRoll("")
       setDownloadMessage(null)
@@ -88,8 +90,7 @@ export default function HomeContent() {
 
     if (savedSection && parsedRoll) {
       const normalizedRoll = formatRollNumber(parsedRoll)
-      setLockedSection(savedSection)
-      setLockedRoll(normalizedRoll)
+      setDownloadedFor({ section: savedSection, roll: normalizedRoll })
       setSelectedSection(savedSection)
       setSelectedRoll(normalizedRoll)
       setShowModal(false)
@@ -106,26 +107,35 @@ export default function HomeContent() {
     isValidSection(selectedSection) && parsedSelectedRoll
       ? getMappingForStudent(selectedSection, parsedSelectedRoll)
       : null
-  const isLocked = Boolean(lockedSection && lockedRoll)
 
-  const handleSectionSelect = (value: string) => {
-    if (lockedSection && lockedSection !== value) {
-      setSelectedSection(lockedSection)
-      return
-    }
-    setSelectedSection(value)
+  const applyChange = (field: "section" | "roll", value: string) => {
+    if (field === "section") setSelectedSection(value)
+    else setSelectedRoll(value)
     setError("")
     setDownloadMessage(null)
   }
 
-  const handleRollSelect = (value: string) => {
-    if (lockedRoll && lockedRoll !== value) {
-      setSelectedRoll(lockedRoll)
+  const handleSectionSelect = (value: string) => {
+    if (downloadedFor && !switchConfirmed && value !== selectedSection) {
+      setPendingChange({ field: "section", value })
       return
     }
-    setSelectedRoll(value)
-    setError("")
-    setDownloadMessage(null)
+    applyChange("section", value)
+  }
+
+  const handleRollSelect = (value: string) => {
+    if (downloadedFor && !switchConfirmed && value !== selectedRoll) {
+      setPendingChange({ field: "roll", value })
+      return
+    }
+    applyChange("roll", value)
+  }
+
+  const handleConfirmSwitch = () => {
+    if (!pendingChange) return
+    setSwitchConfirmed(true)
+    applyChange(pendingChange.field, pendingChange.value)
+    setPendingChange(null)
   }
 
   const handleDownload = () => {
@@ -149,12 +159,10 @@ export default function HomeContent() {
     // Start the download right here, synchronously inside the click gesture.
     triggerDirectDownload(getDownloadUrl(section, rollNumber), mapping.assignment.file)
 
-    if (!lockedSection || !lockedRoll) {
-      writeCookie("lockedSection", section)
-      writeCookie("lockedRoll", formattedRoll)
-      setLockedSection(section)
-      setLockedRoll(formattedRoll)
-    }
+    writeCookie("lockedSection", section)
+    writeCookie("lockedRoll", formattedRoll)
+    setDownloadedFor({ section, roll: formattedRoll })
+    setSwitchConfirmed(false)
 
     setDownloadMessage({
       type: "success",
@@ -176,6 +184,41 @@ export default function HomeContent() {
             setShowMainContent(true)
           }}
         />
+      )}
+
+      {pendingChange && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 px-4">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="switch-warning-title"
+            className="w-full max-w-md bg-card border border-border/50 shadow-2xl rounded-lg p-6 space-y-5"
+          >
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-6 h-6 text-amber-600 flex-shrink-0 mt-0.5" />
+              <div className="space-y-1.5">
+                <h2 id="switch-warning-title" className="text-xl font-bold text-foreground">
+                  Only Print Your Own Assignment
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  If you download or print someone else&apos;s assignment, no one will be responsible for it. Please
+                  make sure you only print the assignment mapped to your own section and roll number.
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-3">
+              <Button variant="outline" onClick={() => setPendingChange(null)}>
+                Cancel
+              </Button>
+              <Button
+                className="bg-black hover:bg-black/90 text-white"
+                onClick={handleConfirmSwitch}
+              >
+                Okay, Confirmed
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
 
       <main
@@ -205,17 +248,14 @@ export default function HomeContent() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="block">
                   <span className="text-sm font-semibold text-foreground mb-2 block">Select Section</span>
-                  <Select value={selectedSection} onValueChange={handleSectionSelect} disabled={isLocked}>
+                  <Select value={selectedSection} onValueChange={handleSectionSelect}>
                     <SelectTrigger className="w-full h-12 text-base border border-border/50 hover:border-foreground/20 transition-colors">
                       <SelectValue placeholder="Select section (A-G)" />
                     </SelectTrigger>
                     <SelectContent className="max-h-64">
                       {SECTIONS.map((section) => (
                         <SelectItem key={section} value={section}>
-                          <div className="flex items-center gap-2">
-                            <span>Section {section}</span>
-                            {isLocked && lockedSection === section && <Lock className="w-3.5 h-3.5" />}
-                          </div>
+                          Section {section}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -224,7 +264,7 @@ export default function HomeContent() {
 
                 <label className="block">
                   <span className="text-sm font-semibold text-foreground mb-2 block">Select Roll Number</span>
-                  <Select value={selectedRoll} onValueChange={handleRollSelect} disabled={isLocked}>
+                  <Select value={selectedRoll} onValueChange={handleRollSelect}>
                     <SelectTrigger className="w-full h-12 text-base border border-border/50 hover:border-foreground/20 transition-colors">
                       <SelectValue placeholder="Select roll number (01-80)" />
                     </SelectTrigger>
@@ -233,10 +273,7 @@ export default function HomeContent() {
                         const rollNum = formatRollNumber(i + 1)
                         return (
                           <SelectItem key={rollNum} value={rollNum}>
-                            <div className="flex items-center gap-2">
-                              <span>{rollNum}</span>
-                              {isLocked && lockedRoll === rollNum && <Lock className="w-3.5 h-3.5" />}
-                            </div>
+                            {rollNum}
                           </SelectItem>
                         )
                       })}
