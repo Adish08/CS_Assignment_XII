@@ -107,7 +107,6 @@ export default function HomeContent() {
       ? getMappingForStudent(selectedSection, parsedSelectedRoll)
       : null
   const isLocked = Boolean(lockedSection && lockedRoll)
-  const lockedMapping = lockedSection && parsedSelectedRoll ? getMappingForStudent(lockedSection, parsedSelectedRoll) : null
 
   const handleSectionSelect = (value: string) => {
     if (lockedSection && lockedSection !== value) {
@@ -258,22 +257,6 @@ export default function HomeContent() {
                   <span className="text-xs font-mono font-semibold text-foreground px-2.5 py-1 rounded bg-background border border-border/50 w-fit">
                     {currentMapping.mappingCode}
                   </span>
-                </div>
-              )}
-
-              {isLocked && lockedMapping && (
-                <div className="flex items-start gap-3 p-3 bg-foreground/5 rounded-lg border border-border/50">
-                  <Lock className="w-5 h-5 text-foreground/60 mt-0.5 flex-shrink-0" />
-                  <div>
-                    <p className="text-sm font-medium text-foreground">Section and Roll Number locked</p>
-                    <p className="text-sm text-muted-foreground">
-                      This session is locked to Section {lockedSection}, Roll Number {lockedRoll}. Your mapped file is{" "}
-                      {lockedMapping.assignment.label} ({lockedMapping.mappingCode}).{" "}
-                      <a href="?reset=true" className="underline hover:no-underline font-medium text-foreground/80">
-                        Request a second chance?
-                      </a>
-                    </p>
-                  </div>
                 </div>
               )}
             </div>
