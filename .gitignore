@@ -22,6 +22,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# pdf generator intermediate html
+/scripts/pdf-sets/html/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { CheckCircle2 } from "lucide-react"
 
@@ -10,10 +10,19 @@ interface GuidesModalProps {
 
 export default function GuidesModal({ onClose }: GuidesModalProps) {
   const [isVisible, setIsVisible] = useState(true)
+  const timeoutRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current !== null) {
+        window.clearTimeout(timeoutRef.current)
+      }
+    }
+  }, [])
 
   const handleOkay = () => {
     setIsVisible(false)
-    setTimeout(() => {
+    timeoutRef.current = window.setTimeout(() => {
       onClose()
     }, 300)
   }
@@ -45,8 +54,9 @@ export default function GuidesModal({ onClose }: GuidesModalProps) {
                 <div>
                   <h3 className="font-semibold text-foreground mb-1">How It Works</h3>
                   <p className="text-sm text-muted-foreground">
-                    Select your unique roll number (01-50) to download your assigned assignment file. Each roll number
-                    is mapped to a specific set.
+                    Select your section (A-G) and unique roll number (01-80) to download your assigned assignment file.
+                    Each section and roll number is mapped to one fixed set out of 11 sets. Both selections lock after
+                    your download so everyone gets the correct file.
                   </p>
                 </div>
               </div>
@@ -84,16 +94,13 @@ export default function GuidesModal({ onClose }: GuidesModalProps) {
             className="pt-4 opacity-0 animate-fade-in"
             style={{ animationDelay: "0.4s", animationFillMode: "forwards" }}
           >
-            <div className="relative inline-block w-full">
-              <div className="absolute inset-0 bg-black/20 blur-xl rounded-lg opacity-0 hover:opacity-30 transition-opacity" />
-              <Button
-                onClick={handleOkay}
-                size="lg"
-                className="w-full h-12 text-base font-semibold bg-black hover:bg-black/90 text-white transition-all duration-300 active:scale-95 relative"
-              >
-                Okay, I Understand
-              </Button>
-            </div>
+            <Button
+              onClick={handleOkay}
+              size="lg"
+              className="w-full h-12 text-base font-semibold bg-black hover:bg-black/90 text-white transition-all duration-300 active:scale-95"
+            >
+              Okay, I Understand
+            </Button>
           </div>
         </div>
       </div>
