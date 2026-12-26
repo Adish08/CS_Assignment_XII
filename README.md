@@ -7,7 +7,7 @@ A student portal for distributing Class XII Computer Science (083) practical ass
 - 🎯 **Balanced random mapping**: A seeded shuffle maps every `(Section, Roll Number)` to a fixed set. Each section gets a balanced share of all 11 sets (7 or 8 rolls per set across rolls 01–80), and the same mapping is used in the portal, admin panel, download API and mapping API.
 - 🔍 **Verifiable mapping code**: Every student gets a code like `A-07-S04` (Section A, Roll 07, Set 04). The admin panel lists all mappings and can export them as CSV.
 - 🔒 **Section + Roll lock**: After the first download, both dropdowns lock and are saved in cookies for 1 year. A reset link is available on the page.
-- 📥 **Pop-up safe downloads**: The download button opens a same-tab `/api/download` request that returns the PDF with `Content-Disposition: attachment`. No `target="_blank"` and no pop-up window.
+- 📥 **Pop-up safe downloads**: The download button opens a same-tab `/api/download` request that tracks the download and `302`-redirects directly to the GitHub Release (`v2026`) PDF asset (`Content-Disposition: attachment`). No `target="_blank"`, no pop-up window, and zero PDF bandwidth on Vercel.
 - 📊 **Admin dashboard**: `/?admin=true` shows download stats, all 11 set counts, a roll-wise chart, mapping verification and unrestricted downloads.
 - 📚 **11 practical sets**: `assignments/CS_Assignment_Set01.pdf` … `Set11.pdf` (8 clean styled submission sets + 3 original sets mapped to Set 06, Set 08, and Set 11).
 
@@ -43,7 +43,7 @@ Use the “Request a second chance?” link on the portal, or open `/?reset=true
 
 | Route | Purpose |
 | --- | --- |
-| `GET /api/download?section=A&roll=07` | Serves the mapped PDF as an attachment and records the download. Add `track=0` for an untracked download (used by admin/fallback links). |
+| `GET /api/download?section=A&roll=07` | Records the download and `302`-redirects to the mapped PDF on the `v2026` GitHub Release. Add `track=0` for an untracked download (used by admin/fallback links). |
 | `GET /api/mapping` | Returns all sections, 11 sets and all 560 mappings. |
 | `GET /api/mapping?section=A&roll=07` | Returns the single mapping (set, file, mapping code) for verification. |
 | `GET /api/download-stats` | Returns download counts per section + roll. |

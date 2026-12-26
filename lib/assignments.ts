@@ -127,6 +127,12 @@ export function getAllMappings(): StudentMapping[] {
   )
 }
 
+export const RELEASE_BASE_URL = "https://github.com/Adish08/CS_Assignment_XII/releases/download/v2026"
+
+export function getAssetUrl(file: string): string {
+  return `${RELEASE_BASE_URL}/${encodeURIComponent(file)}`
+}
+
 export function getDownloadUrl(section: Section, rollNumber: number, options: { track?: boolean } = {}): string {
   const params = new URLSearchParams({
     section,
