@@ -30,19 +30,20 @@ export default function GuidesModal({ onClose }: GuidesModalProps) {
   if (!isVisible) return null
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 animate-fade-in min-h-screen w-screen">
-      <div
-        className="w-full max-w-2xl mx-auto px-4 py-12 opacity-0 animate-slide-down transition-all duration-300 max-h-screen overflow-y-auto"
-        style={{ animationFillMode: "forwards" }}
-      >
-        <div className="bg-card border border-border/50 shadow-2xl rounded-lg p-8 space-y-6">
-          <div
-            className="space-y-2 opacity-0 animate-fade-in"
-            style={{ animationDelay: "0.2s", animationFillMode: "forwards" }}
-          >
-            <h1 className="text-3xl font-bold text-foreground">Assignment Download Guidelines</h1>
-            <p className="text-muted-foreground">Please read these important instructions before proceeding</p>
-          </div>
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm overflow-y-auto overscroll-contain animate-fade-in">
+      <div className="min-h-[100dvh] w-full flex items-start sm:items-center justify-center px-4 pt-6 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:py-12">
+        <div
+          className="w-full max-w-2xl opacity-0 animate-slide-down transition-all duration-300"
+          style={{ animationFillMode: "forwards" }}
+        >
+          <div className="bg-card border border-border/50 shadow-2xl rounded-lg p-6 sm:p-8 space-y-6">
+            <div
+              className="space-y-2 opacity-0 animate-fade-in"
+              style={{ animationDelay: "0.2s", animationFillMode: "forwards" }}
+            >
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Assignment Download Guidelines</h1>
+              <p className="text-muted-foreground">Please read these important instructions before proceeding</p>
+            </div>
 
           <div
             className="space-y-4 opacity-0 animate-fade-in"
@@ -90,17 +91,18 @@ export default function GuidesModal({ onClose }: GuidesModalProps) {
             </div>
           </div>
 
-          <div
-            className="pt-4 opacity-0 animate-fade-in"
-            style={{ animationDelay: "0.4s", animationFillMode: "forwards" }}
-          >
-            <Button
-              onClick={handleOkay}
-              size="lg"
-              className="w-full h-12 text-base font-semibold bg-black hover:bg-black/90 text-white transition-all duration-300 active:scale-95"
+            <div
+              className="pt-4 opacity-0 animate-fade-in"
+              style={{ animationDelay: "0.4s", animationFillMode: "forwards" }}
             >
-              Okay, I Understand
-            </Button>
+              <Button
+                onClick={handleOkay}
+                size="lg"
+                className="w-full h-12 text-base font-semibold bg-black hover:bg-black/90 text-white transition-all duration-300 active:scale-95"
+              >
+                Okay, I Understand
+              </Button>
+            </div>
           </div>
         </div>
       </div>
