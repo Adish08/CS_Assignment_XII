@@ -24,6 +24,21 @@ interface DownloadStat {
   file: string
 }
 
+interface ReleaseAssetStat {
+  id: number
+  label: string
+  style: string
+  file: string
+  downloadCount: number
+}
+
+interface ReleaseStats {
+  tag: string
+  totalDownloads: number
+  assets: ReleaseAssetStat[]
+  fetchedAt: string
+}
+
 function triggerDirectDownload(url: string, filename: string) {
   const link = document.createElement("a")
   link.href = url
@@ -36,6 +51,8 @@ function triggerDirectDownload(url: string, filename: string) {
 
 export default function AdminPanel() {
   const [stats, setStats] = useState<DownloadStat[]>([])
+  const [releaseStats, setReleaseStats] = useState<ReleaseStats | null>(null)
+  const [releaseError, setReleaseError] = useState("")
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState("")
   const [selectedSection, setSelectedSection] = useState<Section>("A")
@@ -46,12 +63,29 @@ export default function AdminPanel() {
 
   const fetchStats = async () => {
     try {
-      const response = await fetch("/api/download-stats", { cache: "no-store" })
-      if (!response.ok) throw new Error("Request failed")
-      const data = await response.json()
-      if (Array.isArray(data)) {
-        setStats(data)
-        setLoadError("")
+      const [localRes, releaseRes] = await Promise.allSettled([
+        fetch("/api/download-stats", { cache: "no-store" }),
+        fetch("/api/release-stats", { cache: "no-store" }),
+      ])
+
+      if (localRes.status === "fulfilled" && localRes.value.ok) {
+        const data = await localRes.value.json()
+        if (Array.isArray(data)) {
+          setStats(data)
+          setLoadError("")
+        }
+      } else {
+        setLoadError("Could not load in-memory section stats. Retrying automatically...")
+      }
+
+      if (releaseRes.status === "fulfilled" && releaseRes.value.ok) {
+        const data = (await releaseRes.value.json()) as ReleaseStats
+        if (data && Array.isArray(data.assets)) {
+          setReleaseStats(data)
+          setReleaseError("")
+        }
+      } else {
+        setReleaseError("Could not load GitHub Release download counts.")
       }
     } catch (error) {
       console.error("Failed to fetch download stats:", error)
@@ -230,12 +264,61 @@ export default function AdminPanel() {
           </div>
         </Card>
 
+        <Card className="p-6 sm:p-8 border border-border/50 shadow-lg mb-8">
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold text-foreground">
+                  Persistent PDF Downloads (GitHub Release {releaseStats?.tag ?? "v2026"})
+                </h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Live per-PDF totals tracked by GitHub Releases (survives Vercel restarts).
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="text-right">
+                  <p className="text-xs text-muted-foreground font-medium">All PDFs</p>
+                  <p className="text-2xl font-bold text-foreground">{releaseStats?.totalDownloads ?? "—"}</p>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => void fetchStats()}>
+                  <RefreshCw className="mr-2 h-4 w-4" />
+                  Refresh
+                </Button>
+              </div>
+            </div>
+
+            {releaseError && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                {releaseError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+              {(releaseStats?.assets ?? ASSIGNMENT_SETS.map((s) => ({ ...s, downloadCount: 0 }))).map((asset) => (
+                <div key={asset.id} className="bg-background border border-border/50 rounded-lg p-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="text-sm font-semibold text-foreground">{asset.label}</p>
+                    <p className="text-xl font-bold text-foreground">
+                      {releaseStats ? asset.downloadCount : "—"}
+                    </p>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1 line-clamp-1" title={asset.file}>
+                    {asset.file}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Card>
+
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
             <h2 className="text-2xl font-bold text-foreground">
               Statistics {filterSection === "ALL" ? "(All Sections)" : `(Section ${filterSection})`}
             </h2>
-            <p className="text-sm text-muted-foreground mt-1">Downloads are counted when the PDF is served.</p>
+            <p className="text-sm text-muted-foreground mt-1">
+              In-memory section/roll counts (reset on serverless cold starts).
+            </p>
           </div>
           <Select value={filterSection} onValueChange={(value) => setFilterSection(value as "ALL" | Section)}>
             <SelectTrigger className="w-full sm:w-48 h-10 border border-border/50">

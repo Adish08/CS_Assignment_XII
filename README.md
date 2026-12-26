@@ -1,5 +1,7 @@
 # 🎓 CS Assignment XII Distribution Portal
 
+[![PDF Downloads](https://img.shields.io/github/downloads/Adish08/CS_Assignment_XII/v2026/total?label=PDF%20Downloads&color=blue)](https://github.com/Adish08/CS_Assignment_XII/releases/tag/v2026)
+
 A student portal for distributing Class XII Computer Science (083) practical assignments for a new batch of 73 students. Roll numbers can be selected from **01–80** across **Sections A–G**, and every `(Section, Roll Number)` is linked to one of **11 practical sets**.
 
 ## ✨ What’s included
@@ -46,7 +48,8 @@ Use the “Request a second chance?” link on the portal, or open `/?reset=true
 | `GET /api/download?section=A&roll=07` | Records the download and `302`-redirects to the mapped PDF on the `v2026` GitHub Release. Add `track=0` for an untracked download (used by admin/fallback links). |
 | `GET /api/mapping` | Returns all sections, 11 sets and all 560 mappings. |
 | `GET /api/mapping?section=A&roll=07` | Returns the single mapping (set, file, mapping code) for verification. |
-| `GET /api/download-stats` | Returns download counts per section + roll. |
+| `GET /api/release-stats` | Fetches persistent per-PDF download counts from the `v2026` GitHub Release (cached 60s). |
+| `GET /api/download-stats` | Returns in-memory download counts per section + roll. |
 | `POST /api/track-download` | Body `{ "section": "A", "rollNumber": 7 }`. Kept for manual/legacy tracking; the download route tracks automatically. |
 
 All endpoints validate Section (`A`–`G`) and Roll Number (`1`–`80`).
