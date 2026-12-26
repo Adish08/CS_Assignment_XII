@@ -2,122 +2,166 @@
 
 import { useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
-import { AlertCircle, Download, Lock, Code2 } from "lucide-react"
+import { AlertCircle, CheckCircle2, Code2, Download, Lock } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card } from "@/components/ui/card"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import GuidesModal from "@/components/guides-modal"
 import AdminPanel from "@/components/admin-panel"
+import {
+  formatRollNumber,
+  getDownloadUrl,
+  getMappingForStudent,
+  isValidRollNumber,
+  isValidSection,
+  normalizeSection,
+  parseRollNumber,
+  SECTIONS,
+  TOTAL_ROLLS,
+  type Section,
+  type StudentMapping,
+} from "@/lib/assignments"
+
+const COOKIE_MAX_AGE = 365 * 24 * 60 * 60
+
+function readCookie(name: string): string | null {
+  const match = document.cookie.split("; ").find((entry) => entry.startsWith(`${name}=`))
+  return match ? decodeURIComponent(match.slice(name.length + 1)) : null
+}
+
+function writeCookie(name: string, value: string, maxAge = COOKIE_MAX_AGE) {
+  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${maxAge}; SameSite=Lax`
+}
+
+function clearCookie(name: string) {
+  document.cookie = `${name}=; path=/; max-age=0; SameSite=Lax`
+}
+
+function triggerDirectDownload(url: string, filename: string) {
+  // A same-tab anchor click is a user-gesture download, so pop-up blockers do not touch it.
+  // The server also sends Content-Disposition: attachment, so no new tab is ever needed.
+  const link = document.createElement("a")
+  link.href = url
+  link.download = filename
+  link.rel = "noopener"
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+}
 
 export default function HomeContent() {
   const searchParams = useSearchParams()
   const isAdminMode = searchParams.get("admin") === "true"
   const isReset = searchParams.get("reset") === "true"
 
+  const [selectedSection, setSelectedSection] = useState<string>("")
   const [selectedRoll, setSelectedRoll] = useState<string>("")
+  const [lockedSection, setLockedSection] = useState<Section | null>(null)
   const [lockedRoll, setLockedRoll] = useState<string | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
-  const [downloadMessage, setDownloadMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
+  const [downloadMessage, setDownloadMessage] = useState<{
+    type: "success"
+    text: string
+    mapping: StudentMapping
+  } | null>(null)
   const [error, setError] = useState<string>("")
   const [showModal, setShowModal] = useState(true)
   const [showMainContent, setShowMainContent] = useState(false)
 
   useEffect(() => {
     if (isReset) {
-      document.cookie = "lockedRoll=; path=/; max-age=0"
+      clearCookie("lockedSection")
+      clearCookie("lockedRoll")
+      setLockedSection(null)
       setLockedRoll(null)
+      setSelectedSection("")
       setSelectedRoll("")
+      setDownloadMessage(null)
+      setError("")
+      setShowMainContent(true)
       window.history.replaceState({}, document.title, window.location.pathname)
-    } else {
-      const cookies = document.cookie.split("; ")
-      const rollCookie = cookies.find((c) => c.startsWith("lockedRoll="))
-      if (rollCookie) {
-        const roll = rollCookie.split("=")[1]
-        setLockedRoll(roll)
-        setSelectedRoll(roll)
-        setShowModal(false)
-        setShowMainContent(true)
-      }
+      return
+    }
+
+    const savedSection = normalizeSection(readCookie("lockedSection"))
+    const parsedRoll = parseRollNumber(readCookie("lockedRoll"))
+
+    if (savedSection && parsedRoll) {
+      const normalizedRoll = formatRollNumber(parsedRoll)
+      setLockedSection(savedSection)
+      setLockedRoll(normalizedRoll)
+      setSelectedSection(savedSection)
+      setSelectedRoll(normalizedRoll)
+      setShowModal(false)
+      setShowMainContent(true)
+    } else if (readCookie("lockedSection") || readCookie("lockedRoll")) {
+      // Clear stale cookies from last year (roll-only without section) or invalid values.
+      clearCookie("lockedSection")
+      clearCookie("lockedRoll")
     }
   }, [isReset])
 
+  const parsedSelectedRoll = parseRollNumber(selectedRoll)
+  const currentMapping =
+    isValidSection(selectedSection) && parsedSelectedRoll
+      ? getMappingForStudent(selectedSection, parsedSelectedRoll)
+      : null
+  const isLocked = Boolean(lockedSection && lockedRoll)
+  const lockedMapping = lockedSection && parsedSelectedRoll ? getMappingForStudent(lockedSection, parsedSelectedRoll) : null
+
+  const handleSectionSelect = (value: string) => {
+    if (lockedSection && lockedSection !== value) {
+      setSelectedSection(lockedSection)
+      return
+    }
+    setSelectedSection(value)
+    setError("")
+    setDownloadMessage(null)
+  }
+
   const handleRollSelect = (value: string) => {
     if (lockedRoll && lockedRoll !== value) {
-      setError(
-        `You can only download the file associated with your previously selected roll number (${lockedRoll}). Please select roll number ${lockedRoll} to proceed.`,
-      )
       setSelectedRoll(lockedRoll)
       return
     }
     setSelectedRoll(value)
     setError("")
+    setDownloadMessage(null)
   }
 
-  const getFileForRoll = (rollNumber: number) => {
-    const cycle = ((rollNumber - 1) % 3) + 1
-    const fileNames = ["Set A", "Set B", "Set C"]
-    const downloadUrls = [
-      "https://www.dropbox.com/scl/fi/pl5wksbeyvyoyqodosxg2/CS_Assignment_SetA.pdf?rlkey=jnz2nu84jhz8xk3s891rom0dj&st=bvw5o3iv&dl=1",
-      "https://www.dropbox.com/scl/fi/m0f0l0ptfg8rodj3eyqgu/CS_Assignment_SetB.pdf?rlkey=8ylw47hruore6faer9rfe3xhi&st=a2x2xnm6&dl=1",
-      "https://www.dropbox.com/scl/fi/x8j8jsghuebdkov5fowmq/CS_Assignment_SetC.pdf?rlkey=nyxnmqsfjx5ksxptl6r3g341t&st=dfhytda0&dl=1",
-    ]
-    return {
-      file: `${fileNames[cycle - 1]}.pdf`,
-      url: downloadUrls[cycle - 1],
-      cycle,
-    }
-  }
-
-  const handleDownload = async () => {
-    if (!selectedRoll) {
-      setError("Please select your roll number")
+  const handleDownload = () => {
+    const section = normalizeSection(selectedSection)
+    if (!section) {
+      setError("Please select your section (A-G)")
       return
     }
 
-    setIsLoading(true)
-    setError("")
-    setDownloadMessage(null)
-
-    try {
-      const rollNumber = Number.parseInt(selectedRoll)
-      const { file, url } = getFileForRoll(rollNumber)
-
-      if (!lockedRoll) {
-        document.cookie = `lockedRoll=${selectedRoll}; path=/; max-age=${365 * 24 * 60 * 60}`
-        setLockedRoll(selectedRoll)
-      }
-
-      await fetch("/api/track-download", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rollNumber }),
-      })
-
-      const link = document.createElement("a")
-      link.href = url
-      link.download = file
-      link.setAttribute("target", "_blank")
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-
-      setDownloadMessage({
-        type: "success",
-        text: "Download successful! Check your Downloads folder.",
-      })
-    } catch (err) {
-      setDownloadMessage({
-        type: "error",
-        text: "Download failed. Please try again.",
-      })
-    } finally {
-      setIsLoading(false)
+    const rollNumber = parseRollNumber(selectedRoll)
+    if (!rollNumber) {
+      setError("Please select your roll number (01-80)")
+      return
     }
-  }
 
-  const isRollDisabled = (rollNum: string) => {
-    return lockedRoll && lockedRoll !== rollNum
+    const formattedRoll = formatRollNumber(rollNumber)
+    const mapping = getMappingForStudent(section, rollNumber)
+
+    setError("")
+
+    // Start the download right here, synchronously inside the click gesture.
+    triggerDirectDownload(getDownloadUrl(section, rollNumber), mapping.assignment.file)
+
+    if (!lockedSection || !lockedRoll) {
+      writeCookie("lockedSection", section)
+      writeCookie("lockedRoll", formattedRoll)
+      setLockedSection(section)
+      setLockedRoll(formattedRoll)
+    }
+
+    setDownloadMessage({
+      type: "success",
+      text: `Download started for ${mapping.assignment.label} (Section ${section}, Roll ${formattedRoll}).`,
+      mapping,
+    })
   }
 
   if (isAdminMode) {
@@ -135,7 +179,6 @@ export default function HomeContent() {
         />
       )}
 
-      {/* Main Content */}
       <main
         className={`flex-1 max-w-2xl mx-auto w-full px-4 lg:px-6 py-12 transition-opacity duration-500 ${
           showMainContent ? "opacity-100" : "opacity-0 pointer-events-none"
@@ -152,7 +195,7 @@ export default function HomeContent() {
             >
               <h1 className="text-4xl font-bold text-foreground">Assignment File Distribution</h1>
               <p className="text-lg text-muted-foreground">
-                Select your roll number to download your assigned assignment file
+                Select your section and roll number to download your assigned assignment file
               </p>
             </div>
 
@@ -160,40 +203,72 @@ export default function HomeContent() {
               className="space-y-4 opacity-0 animate-fade-in"
               style={{ animationDelay: "0.5s", animationFillMode: "forwards" }}
             >
-              <label className="block">
-                <span className="text-sm font-semibold text-foreground mb-2 block">Your Roll Number</span>
-                <Select value={selectedRoll} onValueChange={handleRollSelect}>
-                  <SelectTrigger className="w-full h-12 text-base border border-border/50 hover:border-foreground/20 transition-colors">
-                    <SelectValue placeholder="Select your roll number (01-50)" />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-64">
-                    {Array.from({ length: 50 }, (_, i) => {
-                      const rollNum = String(i + 1).padStart(2, "0")
-                      const isDisabled = isRollDisabled(rollNum)
-                      return (
-                        <SelectItem key={rollNum} value={rollNum} disabled={isDisabled}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label className="block">
+                  <span className="text-sm font-semibold text-foreground mb-2 block">Select Section</span>
+                  <Select value={selectedSection} onValueChange={handleSectionSelect} disabled={isLocked}>
+                    <SelectTrigger className="w-full h-12 text-base border border-border/50 hover:border-foreground/20 transition-colors">
+                      <SelectValue placeholder="Select section (A-G)" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-64">
+                      {SECTIONS.map((section) => (
+                        <SelectItem key={section} value={section}>
                           <div className="flex items-center gap-2">
-                            <span>{rollNum}</span>
-                            {isDisabled && <Lock className="w-4 h-4" />}
+                            <span>Section {section}</span>
+                            {isLocked && lockedSection === section && <Lock className="w-3.5 h-3.5" />}
                           </div>
                         </SelectItem>
-                      )
-                    })}
-                  </SelectContent>
-                </Select>
-              </label>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </label>
 
-              {lockedRoll && (
-                <div
-                  className="flex items-start gap-3 p-3 bg-foreground/5 rounded-lg border border-border/50 opacity-0 animate-fade-in"
-                  style={{ animationDelay: "0.6s", animationFillMode: "forwards" }}
-                >
+                <label className="block">
+                  <span className="text-sm font-semibold text-foreground mb-2 block">Select Roll Number</span>
+                  <Select value={selectedRoll} onValueChange={handleRollSelect} disabled={isLocked}>
+                    <SelectTrigger className="w-full h-12 text-base border border-border/50 hover:border-foreground/20 transition-colors">
+                      <SelectValue placeholder="Select roll number (01-80)" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-64">
+                      {Array.from({ length: TOTAL_ROLLS }, (_, i) => {
+                        const rollNum = formatRollNumber(i + 1)
+                        return (
+                          <SelectItem key={rollNum} value={rollNum}>
+                            <div className="flex items-center gap-2">
+                              <span>{rollNum}</span>
+                              {isLocked && lockedRoll === rollNum && <Lock className="w-3.5 h-3.5" />}
+                            </div>
+                          </SelectItem>
+                        )
+                      })}
+                    </SelectContent>
+                  </Select>
+                </label>
+              </div>
+
+              {currentMapping && (
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between p-3 bg-foreground/5 rounded-lg border border-border/50">
+                  <div className="flex items-center gap-2 text-sm text-foreground">
+                    <CheckCircle2 className="w-4 h-4 text-foreground/70 flex-shrink-0" />
+                    <span>
+                      Section <strong>{selectedSection}</strong>, Roll <strong>{selectedRoll}</strong> is linked to{" "}
+                      <strong>{currentMapping.assignment.label}</strong>
+                    </span>
+                  </div>
+                  <span className="text-xs font-mono font-semibold text-foreground px-2.5 py-1 rounded bg-background border border-border/50 w-fit">
+                    {currentMapping.mappingCode}
+                  </span>
+                </div>
+              )}
+
+              {isLocked && lockedMapping && (
+                <div className="flex items-start gap-3 p-3 bg-foreground/5 rounded-lg border border-border/50">
                   <Lock className="w-5 h-5 text-foreground/60 mt-0.5 flex-shrink-0" />
                   <div>
-                    <p className="text-sm font-medium text-foreground">Session Locked</p>
+                    <p className="text-sm font-medium text-foreground">Section and Roll Number locked</p>
                     <p className="text-sm text-muted-foreground">
-                      Your session is locked to roll number {lockedRoll}. You can only download the file associated with
-                      this roll number.{" "}
+                      This session is locked to Section {lockedSection}, Roll Number {lockedRoll}. Your mapped file is{" "}
+                      {lockedMapping.assignment.label} ({lockedMapping.mappingCode}).{" "}
                       <a href="?reset=true" className="underline hover:no-underline font-medium text-foreground/80">
                         Request a second chance?
                       </a>
@@ -203,29 +278,29 @@ export default function HomeContent() {
               )}
             </div>
 
-            {/* Error Message */}
             {error && (
-              <Alert
-                variant="destructive"
-                className="border opacity-0 animate-fade-in"
-                style={{ animationDelay: "0.5s", animationFillMode: "forwards" }}
-              >
+              <Alert variant="destructive" className="border">
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
 
             {downloadMessage && (
-              <Alert
-                className={`border opacity-0 animate-fade-in ${
-                  downloadMessage.type === "success"
-                    ? "border-green-300 bg-green-50 text-green-900"
-                    : "border-red-300 bg-red-50 text-red-900"
-                }`}
-                style={{ animationDelay: "0.5s", animationFillMode: "forwards" }}
-              >
-                <AlertDescription className={downloadMessage.type === "success" ? "text-green-800" : "text-red-800"}>
-                  {downloadMessage.text}
+              <Alert className="border border-green-300 bg-green-50 text-green-900">
+                <AlertDescription className="text-green-800">
+                  <p>
+                    {downloadMessage.text} Mapping: <span className="font-mono">{downloadMessage.mapping.mappingCode}</span>
+                  </p>
+                  <a
+                    href={getDownloadUrl(downloadMessage.mapping.section, downloadMessage.mapping.rollNumber, {
+                      track: false,
+                    })}
+                    download={downloadMessage.mapping.assignment.file}
+                    rel="noopener"
+                    className="underline font-medium inline-block mt-1"
+                  >
+                    Download didn&apos;t start? Click here to download {downloadMessage.mapping.assignment.label} directly.
+                  </a>
                 </AlertDescription>
               </Alert>
             )}
@@ -234,27 +309,15 @@ export default function HomeContent() {
               className="opacity-0 animate-fade-in"
               style={{ animationDelay: "0.6s", animationFillMode: "forwards" }}
             >
-              <div className="relative inline-block w-full">
-                <div className="absolute inset-0 bg-black/20 blur-xl rounded-lg opacity-0 group-hover:opacity-30 transition-opacity" />
-                <Button
-                  onClick={handleDownload}
-                  disabled={!selectedRoll || isLoading}
-                  size="lg"
-                  className="w-full h-12 text-base font-semibold bg-black hover:bg-black/90 text-white transition-all duration-300 active:scale-95 relative"
-                >
-                  {isLoading ? (
-                    <>
-                      <div className="animate-spin mr-2 h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
-                      Downloading...
-                    </>
-                  ) : (
-                    <>
-                      <Download className="mr-2 h-5 w-5" />
-                      Download Assignment File
-                    </>
-                  )}
-                </Button>
-              </div>
+              <Button
+                onClick={handleDownload}
+                disabled={!selectedSection || !selectedRoll}
+                size="lg"
+                className="w-full h-12 text-base font-semibold bg-black hover:bg-black/90 text-white transition-all duration-300 active:scale-95"
+              >
+                <Download className="mr-2 h-5 w-5" />
+                Download Assignment File
+              </Button>
             </div>
           </div>
         </Card>

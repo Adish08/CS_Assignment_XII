@@ -1,31 +1,33 @@
 import { type NextRequest, NextResponse } from "next/server"
-
-const downloadStats: Record<number, { count: number; file: string }> = {}
+import { getMappingForStudent, normalizeSection, parseRollNumber } from "@/lib/assignments"
+import { recordDownload } from "@/lib/download-stats"
 
 export async function POST(request: NextRequest) {
   try {
-    const { rollNumber } = await request.json()
+    const body = await request.json()
+    const section = normalizeSection(body?.section)
+    const rollNumber = parseRollNumber(body?.rollNumber)
 
-    if (!rollNumber || rollNumber < 1 || rollNumber > 50) {
-      return NextResponse.json({ error: "Invalid roll number" }, { status: 400 })
+    if (!section) {
+      return NextResponse.json({ error: "Invalid section. Expected A-G." }, { status: 400 })
+    }
+    if (!rollNumber) {
+      return NextResponse.json({ error: "Invalid roll number. Expected 01-80." }, { status: 400 })
     }
 
-    const cycle = ((rollNumber - 1) % 3) + 1
-    const file = `file${cycle}.pdf`
-
-    // Update stats
-    if (!downloadStats[rollNumber]) {
-      downloadStats[rollNumber] = { count: 0, file }
-    }
-    downloadStats[rollNumber].count++
+    const stat = recordDownload(section, rollNumber)
+    const mapping = getMappingForStudent(section, rollNumber)
 
     return NextResponse.json({
       success: true,
-      rollNumber,
-      file,
-      totalDownloads: downloadStats[rollNumber].count,
+      section: stat.section,
+      rollNumber: stat.rollNumber,
+      rollLabel: mapping.rollLabel,
+      mappingCode: mapping.mappingCode,
+      file: stat.file,
+      totalDownloads: stat.count,
     })
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to track download" }, { status: 500 })
   }
 }

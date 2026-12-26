@@ -1,18 +1,14 @@
-import { type NextRequest, NextResponse } from "next/server"
+import { NextResponse } from "next/server"
+import { getAllDownloadStats } from "@/lib/download-stats"
 
-const downloadStats: Record<number, { count: number; file: string }> = {}
+export const dynamic = "force-dynamic"
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    // Return all stats as an array
-    const stats = Object.entries(downloadStats).map(([rollNum, data]) => ({
-      rollNumber: Number.parseInt(rollNum),
-      count: data.count,
-      file: data.file,
-    }))
-
-    return NextResponse.json(stats)
-  } catch (error) {
+    return NextResponse.json(getAllDownloadStats(), {
+      headers: { "Cache-Control": "no-store" },
+    })
+  } catch {
     return NextResponse.json({ error: "Failed to fetch stats" }, { status: 500 })
   }
 }

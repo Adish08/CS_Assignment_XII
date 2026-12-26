@@ -1,11 +1,9 @@
 import type React from "react"
 import type { Metadata } from "next"
-import { Geist, Geist_Mono, Poppins } from "next/font/google"
+import { Poppins } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
 import "./globals.css"
 
-const _geist = Geist({ subsets: ["latin"] })
-const _geistMono = Geist_Mono({ subsets: ["latin"] })
 const poppins = Poppins({
   variable: "--font-poppins",
   subsets: ["latin"],
@@ -13,8 +11,10 @@ const poppins = Poppins({
 })
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://cs-assignment-xii.vercel.app"),
   title: "CS Assignment XII | Student Portal",
-  description: "Secure and organized distribution of Computer Science assignments for Class XII students.",
+  description:
+    "Assignment distribution portal for Class XII Computer Science (083): Sections A-G, Roll Numbers 01-80, and 10 practical sets.",
   icons: {
     icon: [
       {
@@ -34,7 +34,8 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "CS Assignment XII | Student Portal",
-    description: "Secure and organized distribution of Computer Science assignments for Class XII students.",
+    description:
+      "Download your assigned Class XII Computer Science practical set: Sections A-G, Roll Numbers 01-80, 10 sets.",
     url: "https://cs-assignment-xii.vercel.app",
     siteName: "CS Assignment Portal",
     images: [
@@ -51,7 +52,8 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "CS Assignment XII | Student Portal",
-    description: "Secure and organized distribution of Computer Science assignments for Class XII students.",
+    description:
+      "Download your assigned Class XII Computer Science practical set: Sections A-G, Roll Numbers 01-80, 10 sets.",
     images: ["/opengraph-image.png"],
   },
 }
@@ -65,7 +67,7 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${poppins.className} font-sans antialiased`}>
         {children}
-        <Analytics />
+        {process.env.VERCEL ? <Analytics /> : null}
       </body>
     </html>
   )
